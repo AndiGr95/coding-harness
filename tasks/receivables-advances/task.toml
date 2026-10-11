@@ -1,0 +1,55 @@
+# Stage 1 task: fix a real bug in OpenStock (Flask + SQLite).
+name = "receivables-advances"
+repository = "https://github.com/TMBeaver/openstock"
+commit = "abc87dccab96c78917b35add542284e61adc5f37"
+
+# Local clone of the repository (relative to this file). Never modified:
+# every run exports the commit into a fresh folder under runs/.
+source = "../../target/openstock"
+
+# Podman image with the repository's dependencies (containers/openstock.Containerfile).
+image = "localhost/coding-harness-openstock"
+
+request = """
+Bug: the receivables report ignores customer advances.
+
+When a bank-transfer sale is paid (fully or partly) from a customer's advance,
+the sale still appears in the receivables report with its full gross amount.
+The report's "Outstanding" total is therefore too high.
+
+How it happens: operations.Operations.sell() creates the SALE document with
+payment_method 'transfer'. app.py then calls db.DB.use_advance(..., document_id=...),
+which records the consumed advance as a 'payment' row (negative amount) in the
+payments table, linked to the sale through payments.document_id.
+db.DB.get_receivables() lists unpaid transfer sales but never subtracts these payments.
+
+Expected behaviour of db.DB.get_receivables():
+- each row's "amount" is the outstanding amount: gross_amount minus the advance
+  already applied to that sale (payments of type 'payment' with that document_id);
+- a sale whose outstanding amount is zero (fully covered by an advance) is not listed;
+- sales without an advance keep their full gross amount; other fields stay the same;
+- the existing filters stay: only active, unpaid (paid_at empty) bank-transfer SALE documents.
+
+Only change db.py. Keep the change small. Existing tests must keep passing.
+"""
+
+# Files the agent may edit (relative to the repository root).
+editable = ["db.py"]
+
+# Run once in the sandbox before the agent starts: creates data/openstock.db.
+setup = [
+    ["python", "seed_demo.py", "--password", "harness-demo-pw"],
+]
+
+# Regression checks: the agent may run these by name; verification always runs them.
+[checks]
+core = ["python", "tests/test_core.py"]
+reversal_advances = ["python", "tests/test_reversal_advances.py"]
+freight = ["python", "tests/smoke_freight.py"]
+markup = ["python", "tests/smoke_markup.py"]
+
+# Acceptance check: hidden from the agent. The folder is mounted read-only
+# at /acceptance during verification only.
+[acceptance]
+dir = "acceptance"
+commands.receivables = ["python", "/acceptance/check_receivables.py"]

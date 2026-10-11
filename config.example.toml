@@ -1,0 +1,31 @@
+# Copy to config.toml to change settings.
+# The Claude API key is NOT stored in any file of this project. Set it in your shell:
+#   fish:  set -x ANTHROPIC_API_KEY "sk-ant-..."
+#   bash:  export ANTHROPIC_API_KEY="sk-ant-..."
+
+[model]
+provider = "claude"           # "claude" (Anthropic API) or "ollama" (local model)
+name = "claude-opus-5-5"
+effort = "high"               # Claude: low | medium | high | xhigh | max
+max_tokens = 16000            # Claude: maximum tokens per reply
+timeout = 300                 # seconds per model reply
+
+# A local model instead (needs Ollama; small models rarely solve the task):
+# provider = "ollama"
+# name = "qwen3:8b"
+# base_url = "http://localhost:11434"
+#
+# [model.options]             # passed to Ollama unchanged
+# num_ctx = 12288
+
+[limits]
+max_actions = 30              # tool calls that are executed
+max_denied = 5                # tool calls rejected by validation
+max_retries = 3               # unusable replies or model errors
+max_output_chars = 8000       # per tool result sent to the model
+
+[execution]
+timeout = 120                 # seconds per command in the sandbox
+memory = "1g"
+cpus = "2"
+pids_limit = 256
