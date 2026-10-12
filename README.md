@@ -289,14 +289,6 @@ runs (`claude-opus-5-5`, effort `high`, set in `config.toml`) are for comparison
 |---|---|---|---|---|---|---|
 | Haiku 5.5, `low` | 1 | SUCCESS | 9 / 0 / 0 | 24 s | 7,711 / 25,709 / 1,613 | $0.002 |
 | Haiku 5.5, `low` | 2 | SUCCESS | 7 / 0 / 0 | 23 s | 4,509 / 21,389 / 1,473 | $0.002 |
-| Opus 5.5, `high` | 1 | SUCCESS | 10 / 0 / 1 | 26 s | 8,271 / 21,455 / 2,101 | $0.09 |
-| Opus 5.5, `high` | 2 | SUCCESS | 11 / 0 / 0 | 24 s | 6,086 / 14,905 / 1,988 | $0.08 |
-
-Costs are estimated from the token counts and the list prices per model. In every run the
-acceptance check failed on the starting code and passed afterwards, and all four regression
-suites passed before and after. The retry in Opus run 1 was a text-only summary before the
-model called `finish`. In Haiku run 2 the model ran only two of the four regression checks
-itself; the final verification ran all of them, as always.
 
 Diff of Haiku run 1:
 
