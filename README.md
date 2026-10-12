@@ -6,7 +6,7 @@ bug-fix task, lets the model read and edit a **disposable copy** of the reposito
 verifies the result itself with a **hidden acceptance check** and the existing regression
 tests. The user gets the changed files, the diff and every check result.
 
-The model is Claude (`claude-opus-5-5`) through the Anthropic API. A local Ollama model can be
+The model is Claude (`claude-haiku-5-5` by default) through the Anthropic API. A local Ollama model can be
 used instead (`provider = "ollama"`); see [Choice of model](#choice-of-model).
 
 ## Contents
@@ -65,11 +65,11 @@ python -m harness check tasks/receivables-advances/task.toml
 python -m harness run tasks/receivables-advances/task.toml
 
 # Options
-python -m harness run TASK --config config.toml --model claude-sonnet-5-5 --max-actions 20
+python -m harness run TASK --config config.toml --model claude-opus-5-5 --max-actions 20
 ```
 
-Without a `config.toml`, the defaults from `config.example.toml` apply (Claude Opus 5.5,
-effort `high`). The CLI prints every model message and tool call as it happens, denied actions
+Without a `config.toml`, the defaults from `config.example.toml` apply (Claude Haiku 5.5,
+effort `low`). The CLI prints every model message and tool call as it happens, denied actions
 and retries, then the changed files, the diff, the check results and the token usage.
 The exit code is `0` only if the model finished **and** every final check passed.
 
@@ -256,7 +256,7 @@ Defined in [`tasks/receivables-advances/task.toml`](tasks/receivables-advances/t
 ## Tests
 
 ```bash
-python -m pytest -q        # 75 tests, no API key or model needed
+python -m pytest -q        # 76 tests, no API key or model needed
 ```
 
 The tests use scripted model replies (`ScriptedModel`) and, for the controller, a fake executor.
@@ -278,49 +278,50 @@ the disposable workspace and diff, config validation, and the Claude message con
 
 ## Results
 
-Two runs of `python -m harness run tasks/receivables-advances/task.toml` with Claude Opus 5.5
-(effort `high`) on 2026-10-12, with the code in this repository:
+Runs of `python -m harness run tasks/receivables-advances/task.toml` on 2026-10-12, with the
+code in this repository. The default model is Claude Haiku 5.5 (effort `low`); the two Opus
+runs (`claude-opus-5-5`, effort `high`, set in `config.toml`) are for comparison.
 
-| Run | Outcome | Actions / denied / retries | Time | Tokens (cache write / cache read / output) |
-|---|---|---|---|---|
-| 1 | SUCCESS | 10 / 0 / 1 | 26 s | 8,271 / 21,455 / 2,101 |
-| 2 | SUCCESS | 11 / 0 / 0 | 24 s | 6,086 / 14,905 / 1,988 |
+| Model | Run | Outcome | Actions / denied / retries | Time | Tokens (cache write / cache read / output) | Cost (approx.) |
+|---|---|---|---|---|---|---|
+| Haiku 5.5, `low` | 1 | SUCCESS | 9 / 0 / 0 | 24 s | 7,711 / 25,709 / 1,613 | $0.002 |
+| Haiku 5.5, `low` | 2 | SUCCESS | 7 / 0 / 0 | 23 s | 4,509 / 21,389 / 1,473 | $0.002 |
+| Opus 5.5, `high` | 1 | SUCCESS | 10 / 0 / 1 | 26 s | 8,271 / 21,455 / 2,101 | $0.09 |
+| Opus 5.5, `high` | 2 | SUCCESS | 11 / 0 / 0 | 24 s | 6,086 / 14,905 / 1,988 | $0.08 |
 
-At the prices for `claude-opus-5-5`, each run cost roughly $0.08–0.09. In both runs the
+Costs are estimated from the token counts and the list prices per model. In every run the
 acceptance check failed on the starting code and passed afterwards, and all four regression
-suites passed before and after. The retry in run 1 was a text-only summary before the model
-called `finish`.
+suites passed before and after. The retry in Opus run 1 was a text-only summary before the
+model called `finish`. In Haiku run 2 the model ran only two of the four regression checks
+itself; the final verification ran all of them, as always.
 
-Diff of run 1:
+Diff of Haiku run 1:
 
 ```diff
 --- a/db.py
 +++ b/db.py
-@@ -316,7 +316,9 @@
+@@ -316,17 +316,22 @@
          cur = self.cursor()
          today = datetime.date.today().strftime("%Y-%m-%d")
          cur.execute(
 -            "SELECT d.id, d.doc_no, d.date, d.company_id, im.name, d.gross_amount, d.due_date "
 +            "SELECT d.id, d.doc_no, d.date, d.company_id, im.name, d.gross_amount, d.due_date, "
-+            "(SELECT IFNULL(SUM(-p.amount),0) FROM payments p "
-+            " WHERE p.type='payment' AND p.document_id = d.id) "
++            "IFNULL((SELECT SUM(-p.amount) FROM payments p "
++            "WHERE p.type='payment' AND p.document_id=d.id), 0) AS applied "
              "FROM documents d LEFT JOIN companies im ON d.company_id = im.code "
              "WHERE d.type='SALE' AND IFNULL(d.status,'active')='active' "
              "AND IFNULL(d.payment_method,'')='transfer' AND IFNULL(d.paid_at,'')='' "
-@@ -324,9 +326,15 @@
+             "ORDER BY im.name, d.date")
          out = []
          for r in cur.fetchall():
++            outstanding = round(float(r[5] or 0) - float(r[7] or 0), 2)
++            if outstanding <= 0:
++                continue
              due = (r[6] or "")[:10]
-+            applied = float(r[7] or 0)
-+            amount = float(r[5] or 0)
-+            if applied:
-+                amount = round(amount - applied, 2)
-+                if amount <= 0:
-+                    continue
              out.append({"id": r[0], "doc_no": r[1] or "", "date": (r[2] or "")[:10],
                          "company_id": r[3] or "", "customer": r[4] or r[3] or "",
 -                        "amount": float(r[5] or 0), "due_date": due,
-+                        "amount": amount, "due_date": due,
++                        "amount": outstanding, "due_date": due,
                          "overdue": bool(due and due < today)})
          return out
 ```
@@ -338,7 +339,8 @@ calling methods that do not exist, the sign error with the negative advance paym
 that dropped quotes or deleted code, and loops of identical calls. The harness handled every one
 of these as designed: the limits stopped the loops, and verification reported
 `MODEL FINISHED, BUT CHECKS FAILED` whenever the model claimed success without a working fix.
-With Claude Opus 5.5 the same harness fixed the bug in both runs. Ollama remains available
+With Claude the same harness fixed the bug in every run, with both Opus 5.5 and the much
+cheaper Haiku 5.5, which is therefore the default. Ollama remains available
 (`provider = "ollama"` in `config.toml`).
 
 ## Known limitations

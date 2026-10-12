@@ -55,7 +55,7 @@ def test_missing_key(tmp_path):
 def test_settings_defaults_when_file_missing(tmp_path):
     settings = load_settings(tmp_path / "nope.toml")
     assert settings.provider == "claude"
-    assert settings.model == "claude-opus-5-5"
+    assert settings.model == "claude-haiku-5-5"
     assert settings.limits.max_actions == 30
 
 

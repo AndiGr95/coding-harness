@@ -24,14 +24,14 @@ class Task:
     acceptance_dir: Path               # mounted read-only at /acceptance
 
 
-PROVIDERS = {"claude": "claude-opus-5-5", "ollama": "qwen3:8b"}  # provider -> default model
+PROVIDERS = {"claude": "claude-haiku-5-5", "ollama": "qwen3:8b"}  # provider -> default model
 
 
 @dataclass
 class Settings:
     provider: str = "claude"
-    model: str = "claude-opus-5-5"
-    effort: str = "high"                # Claude only
+    model: str = "claude-haiku-5-5"
+    effort: str = "low"                 # Claude only
     max_tokens: int = 16000             # Claude only: per reply
     base_url: str = "http://localhost:11434"  # Ollama only
     model_options: dict = field(default_factory=dict)  # Ollama only

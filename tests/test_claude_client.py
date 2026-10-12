@@ -28,9 +28,9 @@ class FakeMessages:
         return self.reply
 
 
-def make_client(monkeypatch, blocks, stop_reason="tool_use"):
+def make_client(monkeypatch, blocks, stop_reason="tool_use", model="claude-opus-5-5"):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key-not-used")
-    client = ClaudeClient(model="claude-opus-5-5")
+    client = ClaudeClient(model=model)
     fake = FakeMessages(blocks, stop_reason)
     client.client = SimpleNamespace(beta=SimpleNamespace(messages=fake))
     return client, fake
@@ -101,3 +101,15 @@ def test_refusal_becomes_model_error(monkeypatch):
     client, _ = make_client(monkeypatch, [], stop_reason="refusal")
     with pytest.raises(ModelError, match="declined"):
         client.chat([{"role": "user", "content": "Fix it"}])
+
+
+def test_fallback_only_for_models_that_support_it(monkeypatch):
+    message = [{"role": "user", "content": "Fix it"}]
+    opus, opus_api = make_client(monkeypatch, [text_block("ok")], model="claude-opus-5-5")
+    haiku, haiku_api = make_client(monkeypatch, [text_block("ok")], model="claude-haiku-5-5")
+
+    opus.chat(message)
+    haiku.chat(message)
+
+    assert opus_api.requests[0]["fallbacks"] == "default"
+    assert "fallbacks" not in haiku_api.requests[0]

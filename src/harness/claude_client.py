@@ -13,8 +13,8 @@ class ClaudeClient:
 
     def __init__(
         self,
-        model: str = "claude-opus-5-5",
-        effort: str = "high",
+        model: str = "claude-haiku-5-5",
+        effort: str = "low",
         max_tokens: int = 16000,
         timeout: int = 300,
     ):
@@ -26,18 +26,21 @@ class ClaudeClient:
 
     def chat(self, messages: list[dict], tools: list[dict] | None = None) -> dict:
         system, history = to_claude_messages(messages)
+        request = {
+            "model": self.model,
+            "max_tokens": self.max_tokens,
+            "system": system,
+            "messages": history,
+            "tools": [to_claude_tool(schema) for schema in tools or []],
+            "output_config": {"effort": self.effort},
+            "cache_control": {"type": "ephemeral"},  # reuse the growing history: cheaper
+        }
+        if not self.model.startswith("claude-haiku"):  # Haiku has no server-side fallback
+            # if the model declines, the API retries the request on another model
+            request["betas"] = ["server-side-fallback-2026-07-01"]
+            request["fallbacks"] = "default"
         try:
-            response = self.client.beta.messages.create(
-                model=self.model,
-                max_tokens=self.max_tokens,
-                system=system,
-                messages=history,
-                tools=[to_claude_tool(schema) for schema in tools or []],
-                output_config={"effort": self.effort},
-                cache_control={"type": "ephemeral"},  # reuse the growing history: cheaper
-                betas=["server-side-fallback-2026-07-01"],
-                fallbacks="default",  # if the model declines, the API retries on another model
-            )
+            response = self.client.beta.messages.create(**request)
         except anthropic.APIError as error:
             raise ModelError(f"Claude API error: {error}") from error
 
