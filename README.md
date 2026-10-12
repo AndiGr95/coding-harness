@@ -1,5 +1,8 @@
 # Coding Harness — Stage 1
 
+## AI Usage
+For this project Claude Code - Opus 5.5 was used. 
+
 A small Python application around an LLM that fixes a bug in a repository. It takes a
 bug-fix task, lets the model read and edit a **disposable copy** of the repository through
 **validated tools**, runs the repository's code only inside a **Podman container**, and then
@@ -353,3 +356,6 @@ cheaper Haiku 5.5, which is therefore the default. Ollama remains available
   within the model's context.
 - OpenStock writes a daily backup file under `backups/` when it runs; the snapshot for the diff is
   taken after the first checks so that this file does not show up as a change.
+
+
+
