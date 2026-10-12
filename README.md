@@ -1,8 +1,7 @@
-# Coding Harness — Stage 1
-
 ## AI Usage
-For this project Claude Code - Opus 5.5 was used. 
+For this project Claude Code - Opus 5.5 was used.
 
+# Coding Harness — Stage 1
 A small Python application around an LLM that fixes a bug in a repository. It takes a
 bug-fix task, lets the model read and edit a **disposable copy** of the repository through
 **validated tools**, runs the repository's code only inside a **Podman container**, and then
