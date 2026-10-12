@@ -357,5 +357,26 @@ cheaper Haiku 5.5, which is therefore the default. Ollama remains available
 - OpenStock writes a daily backup file under `backups/` when it runs; the snapshot for the diff is
   taken after the first checks so that this file does not show up as a change.
 
+# Step by Step commands
+
+cd /run/media/andi/Programs1/Projects/AAASD/openstock-demo
+git checkout db.py
+rm -f data/openstock.db data/openstock.db-shm data/openstock.db-wal backups/*.db
+podman run --rm --userns=keep-id -v "$PWD:/work:Z" -w /work localhost/coding-harness-openstock python seed_demo.py --password demo1234
+podman run --rm --userns=keep-id -v "$PWD:/work:Z" -v "$PWD/../coding-harness/tasks/receivables-advances:/task:ro,Z" -w /work localhost/coding-harness-openstock python /task/show_bug.py
+podman run --rm -it --userns=keep-id -p 127.0.0.1:8080:8080 -e OPENSTOCK_HOST=0.0.0.0 -v "$PWD:/work:Z" -w /work localhost/coding-harness-openstock python app.py
+
+cd /run/media/andi/Programs1/Projects/AAASD/coding-harness
+source .venv/bin/activate.fish
+set -x ANTHROPIC_API_KEY (cat ~/.config/anthropic/api_key)
+python -m harness run tasks/receivables-advances/task.toml
+
+cd /run/media/andi/Programs1/Projects/AAASD/openstock-demo
+set runs ../coding-harness/runs/receivables-advances-*/
+git apply $runs[-1]changes.diff
+git diff --stat
+podman run --rm -it --userns=keep-id -p 127.0.0.1:8080:8080 -e OPENSTOCK_HOST=0.0.0.0 -v "$PWD:/work:Z" -w /work localhost/coding-harness-openstock python app.py
+
+
 
 
